@@ -17,7 +17,7 @@ def assemble(folder):
     raw = manifest.read_bytes()
     m = verify_manifest(raw)
     folder.mkdir(parents=True, exist_ok=True)
-    if m["version"] in ("5.4.1","5.4.2","5.4.3","5.4.4","5.4.5"):
+    if m["version"] in ("5.4.1","5.4.2","5.4.3","5.4.4","5.4.5","5.4.6"):
         from rebuild_541 import rebuild
         with tempfile.TemporaryDirectory() as td:
             prior = pathlib.Path(td)
@@ -26,16 +26,16 @@ def assemble(folder):
             old_manifest=verify_manifest(old_raw)
             assert old_manifest["version"] == "5.4.0"
             checked_assets(prior,old_manifest,old_raw)
-            if m["version"] not in ("5.4.3","5.4.4","5.4.5"):
+            if m["version"] not in ("5.4.3","5.4.4","5.4.5","5.4.6"):
                 assert m["android"]["versionCode"] == old_manifest["android"]["versionCode"]
                 assert m["android"]["sha256"] == old_manifest["android"]["sha256"]
             patch_id=m["version"].replace(".","")
             patch=json.loads((root/"publish"/("v"+m["version"])/("patch-"+patch_id+".json")).read_text(encoding="utf-8"))
             rebuild(prior/old_manifest["windows"]["name"],folder/m["windows"]["name"],patch)
-            if m["version"] in ("5.4.3","5.4.4","5.4.5"):
+            if m["version"] in ("5.4.3","5.4.4","5.4.5","5.4.6"):
                 from apply_delta import apply
                 old=(prior/old_manifest["android"]["name"]).read_bytes()
-                delta=(root/"publish"/("v5.4.5" if m["version"]=="5.4.5" else "v5.4.3")/"android.bsdiff").read_bytes()
+                delta=(root/"publish"/("v"+m["version"] if m["version"] in ("5.4.5","5.4.6") else "v5.4.3")/"android.bsdiff").read_bytes()
                 (folder/m["android"]["name"]).write_bytes(apply(old,delta))
             else:
                 shutil.copyfile(prior/old_manifest["android"]["name"],folder/m["android"]["name"])
@@ -77,7 +77,7 @@ def publish():
         assets = [out/m[k]['name'] for k in ('android','windows')] + [out/'noend-update.json']
         existing = release_view(tag)
         if existing is None:
-            gh('release','create',tag,'--repo',repo,'--draft','--target',os.environ['GITHUB_SHA'],'--title','No End AI '+m['version'],'--notes',('Android 5.4.5: fix suppressed WebView confirmation, update installation button now invokes native Android installer, visible status messages and accessible in-app confirmations. Verified original signing certificate. Windows retains 5.4.4 runtime and background fixes; only version metadata changes. Android OS may require approval and real-device test remains open.' if m['version']=='5.4.5' else 'Windows 5.4.4: verified app-local Microsoft Visual C++ runtime compatibility; existing local model retained; background-removal and voice fixes. Android remains signed 5.4.3 (versionCode 543), so no redundant Android installation. No paid APIs.' if m['version']=='5.4.4' else '5.4.3: background-removal CPU compatibility and native crash isolation; Android versionCode 543 with the original signing certificate and Wi-Fi model preparation where supported. Windows chat engine compatibility remains unresolved on the tested home PC. Android installation requires system confirmation; physical-device tests remain open. No paid APIs.' if m['version']=='5.4.3' else 'Windows 5.4.2: tested local speech decode on Windows (English WebM and Arabic WAV); includes automatic missing tools and model setup. Android remains 5.4.0 (versionCode 540). No paid APIs. Arabic playback uses an installed Arabic system voice.' if m['version']=='5.4.2' else 'Windows 5.4.1: automatic missing tools, compatible local speech runtime, crash isolation and idle model setup. Android binary is unchanged 5.4.0 (versionCode 540); already-updated Android devices will not reinstall. Arabic text-to-speech requires an installed Arabic voice. No subscription or API key.' if m['version']=='5.4.1' else 'Signed independent Windows and Android update. Voice conversation and stability improvements.'))
+            gh('release','create',tag,'--repo',repo,'--draft','--target',os.environ['GITHUB_SHA'],'--title','No End AI '+m['version'],'--notes',('5.4.6: Egyptian Arabic command routing, readable Windows health reports, explicit repair approval, accurate mobile background capability and original Android signing. 103 Windows tests plus simulated Android UI, voice and updater tests passed. Physical Android install and microphone not verified. No paid APIs.' if m['version']=='5.4.6' else 'Android 5.4.5: fix suppressed WebView confirmation, update installation button now invokes native Android installer, visible status messages and accessible in-app confirmations. Verified original signing certificate. Windows retains 5.4.4 runtime and background fixes; only version metadata changes. Android OS may require approval and real-device test remains open.' if m['version']=='5.4.5' else 'Windows 5.4.4: verified app-local Microsoft Visual C++ runtime compatibility; existing local model retained; background-removal and voice fixes. Android remains signed 5.4.3 (versionCode 543), so no redundant Android installation. No paid APIs.' if m['version']=='5.4.4' else '5.4.3: background-removal CPU compatibility and native crash isolation; Android versionCode 543 with the original signing certificate and Wi-Fi model preparation where supported. Windows chat engine compatibility remains unresolved on the tested home PC. Android installation requires system confirmation; physical-device tests remain open. No paid APIs.' if m['version']=='5.4.3' else 'Windows 5.4.2: tested local speech decode on Windows (English WebM and Arabic WAV); includes automatic missing tools and model setup. Android remains 5.4.0 (versionCode 540). No paid APIs. Arabic playback uses an installed Arabic system voice.' if m['version']=='5.4.2' else 'Windows 5.4.1: automatic missing tools, compatible local speech runtime, crash isolation and idle model setup. Android binary is unchanged 5.4.0 (versionCode 540); already-updated Android devices will not reinstall. Arabic text-to-speech requires an installed Arabic voice. No subscription or API key.' if m['version']=='5.4.1' else 'Signed independent Windows and Android update. Voice conversation and stability improvements.'))
             existing = release_view(tag)
         if existing is None: raise RuntimeError('Could not confirm draft creation')
         if existing['isDraft']:
