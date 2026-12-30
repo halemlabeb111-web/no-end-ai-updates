@@ -1,0 +1,23 @@
+"""Rebuild the Windows-only 5.4.1 release from verified 5.4.0 assets.
+Existing Android bytes are carried across under the schema-required filename;
+Android versionCode stays 540, so clients already at 5.4.0 do not reinstall.
+"""
+import base64, json, pathlib, shutil, zipfile
+def rebuild(base_zip, target_zip, patch):
+    shutil.copyfile(base_zip,target_zip)
+    with zipfile.ZipFile(target_zip,"a") as z:
+        for rel,b64 in sorted(patch.items()):
+            assert rel in {"app.py","voice.py","auto_tools.py","web/index.html","tests/test_auto_tools541.py"}
+            name="No-End-AI-5/"+rel
+            # Replace the central directory entry, preserving the original
+            # compressed bytes for unchanged files. Old local records are ignored.
+            old=z.NameToInfo.pop(name,None)
+            if old is not None:z.filelist.remove(old)
+            info=zipfile.ZipInfo(name,(2026,12,30,0,0,0))
+            info.compress_type=zipfile.ZIP_STORED
+            info.create_system=3
+            info.external_attr=0o100644<<16
+            z.writestr(info,base64.b64decode(b64,validate=True))
+    with zipfile.ZipFile(target_zip) as z:
+        assert len(z.namelist())==len(set(z.namelist()))
+        assert z.testzip() is None
