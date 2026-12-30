@@ -7,7 +7,7 @@ def rebuild(base_zip, target_zip, patch):
     shutil.copyfile(base_zip,target_zip)
     with zipfile.ZipFile(target_zip,"a") as z:
         for rel,b64 in sorted(patch.items()):
-            assert rel in {"app.py","voice.py","auto_tools.py","web/index.html","tests/test_auto_tools541.py"}
+            assert rel in {"app.py","voice.py","auto_tools.py","web/index.html","tests/test_auto_tools541.py","bg_runtime.py","design.py","local_engine.py"}
             name="No-End-AI-5/"+rel
             # Replace the central directory entry, preserving the original
             # compressed bytes for unchanged files. Old local records are ignored.
