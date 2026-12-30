@@ -17,6 +17,23 @@ def assemble(folder):
     raw = manifest.read_bytes()
     m = verify_manifest(raw)
     folder.mkdir(parents=True, exist_ok=True)
+    if m["version"] == "5.4.1":
+        from rebuild_541 import rebuild
+        with tempfile.TemporaryDirectory() as td:
+            prior = pathlib.Path(td)
+            gh("release", "download", "v5.4.0", "--repo", repo, "--dir", str(prior))
+            old_raw=(prior/"noend-update.json").read_bytes()
+            old_manifest=verify_manifest(old_raw)
+            assert old_manifest["version"] == "5.4.0"
+            checked_assets(prior,old_manifest,old_raw)
+            assert m["android"]["versionCode"] == old_manifest["android"]["versionCode"]
+            assert m["android"]["sha256"] == old_manifest["android"]["sha256"]
+            patch=json.loads((root/"publish/v5.4.1/patch-541.json").read_text(encoding="utf-8"))
+            rebuild(prior/old_manifest["windows"]["name"],folder/m["windows"]["name"],patch)
+            shutil.copyfile(prior/old_manifest["android"]["name"],folder/m["android"]["name"])
+        (folder/"noend-update.json").write_bytes(raw)
+        checked_assets(folder,m,raw)
+        return m,raw
     for platform in ('android', 'windows'):
         dest = folder / m[platform]['name']
         chunks = sorted((root / 'publish' / ('v' + m['version']) / platform).glob('[0-9][0-9][0-9]'))
@@ -52,7 +69,7 @@ def publish():
         assets = [out/m[k]['name'] for k in ('android','windows')] + [out/'noend-update.json']
         existing = release_view(tag)
         if existing is None:
-            gh('release','create',tag,'--repo',repo,'--draft','--target',os.environ['GITHUB_SHA'],'--title','No End AI '+m['version'],'--notes','Signed independent Windows and Android update. Voice conversation and stability improvements.')
+            gh('release','create',tag,'--repo',repo,'--draft','--target',os.environ['GITHUB_SHA'],'--title','No End AI '+m['version'],'--notes',('Windows 5.4.1: automatic missing tools, compatible local speech runtime, crash isolation and idle model setup. Android binary is unchanged 5.4.0 (versionCode 540); already-updated Android devices will not reinstall. Arabic text-to-speech requires an installed Arabic voice. No subscription or API key.' if m['version']=='5.4.1' else 'Signed independent Windows and Android update. Voice conversation and stability improvements.'))
             existing = release_view(tag)
         if existing is None: raise RuntimeError('Could not confirm draft creation')
         if existing['isDraft']:
