@@ -1,0 +1,46 @@
+name: Build compatibility CPU engine
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/compat-engine.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: noend-compat-cpu
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - name: Fetch pinned official llama.cpp source
+        shell: pwsh
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/ggml-org/llama.cpp.git src
+          git -C src checkout a7a98e0fffed794396b3fbad4dcdbbc184963645
+      - name: Build baseline x64 CPU-only static binary
+        shell: pwsh
+        run: |
+          cmake -S src -B build -A x64 -DBUILD_SHARED_LIBS=OFF -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded -DGGML_NATIVE=OFF -DGGML_BACKEND_DL=OFF -DGGML_CPU_ALL_VARIANTS=OFF -DGGML_OPENMP=OFF -DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_AVX512=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF -DGGML_BMI2=OFF -DGGML_SSE42=OFF -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=ON -DLLAMA_BUILD_TOOLS=ON
+          if ($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
+          cmake --build build --config Release --target llama-cli --parallel 4
+          if ($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
+          $exe=Get-ChildItem build -Filter llama-cli.exe -Recurse | Select-Object -First 1
+          if (!$exe) {throw 'Missing binary'}
+          & $exe.FullName --version
+          if ($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
+          New-Item -ItemType Directory -Path compat
+          Copy-Item $exe.FullName compat/llama-cli.exe
+          Copy-Item src/LICENSE compat/LICENSE.txt
+          Compress-Archive -Path compat/* -DestinationPath noend-llama-baseline.zip
+          (Get-FileHash noend-llama-baseline.zip -Algorithm SHA256).Hash.ToLower() | Set-Content -Encoding ascii noend-llama-baseline.sha256
+      - name: Publish test candidate only (not an app update)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view compat-llama-b6500-v1 --repo ${{ github.repository }} 2>$null
+          if ($LASTEXITCODE -eq 0) {throw 'Candidate tag already exists; refusing overwrite'}
+          gh release create compat-llama-b6500-v1 noend-llama-baseline.zip noend-llama-baseline.sha256 --repo ${{ github.repository }} --prerelease --latest=false --title 'CPU baseline compatibility test (not an app update)' --notes 'Built from pinned upstream llama.cpp b6500; candidate only, awaiting device validation.'
+          if ($LASTEXITCODE -ne 0) {exit $LASTEXITCODE}
