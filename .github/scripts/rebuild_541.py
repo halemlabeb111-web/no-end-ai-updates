@@ -7,7 +7,7 @@ def rebuild(base_zip, target_zip, patch):
     shutil.copyfile(base_zip,target_zip)
     with zipfile.ZipFile(target_zip,"a") as z:
         for rel,b64 in sorted(patch.items()):
-            assert rel in {"app.py","voice.py","auto_tools.py","web/index.html","tests/test_auto_tools541.py","bg_runtime.py","design.py","local_engine.py","intents.py","pc_care.py","web/app.js","tests/test_egyptian546.py","adaptive_engine.py","image_generation.py","research.py","speech_output.py","web/app.css","tests/test_adaptive549.py","tests/test_image_generation548.py","tests/test_speech549.py","tests/test_voice54.cjs","tests/test_general550.py","academy.py","tests/test_learning551.py","tests/test_v46.py","tests/test_development552.py","tests/test_auto_tools541.py"}
+            assert rel in {"video_studio.py","tests/test_v45.py","app.py","voice.py","auto_tools.py","web/index.html","tests/test_auto_tools541.py","bg_runtime.py","design.py","local_engine.py","intents.py","pc_care.py","web/app.js","tests/test_egyptian546.py","adaptive_engine.py","image_generation.py","research.py","speech_output.py","web/app.css","tests/test_adaptive549.py","tests/test_image_generation548.py","tests/test_speech549.py","tests/test_voice54.cjs","tests/test_general550.py","academy.py","tests/test_learning551.py","tests/test_v46.py","tests/test_development552.py","tests/test_auto_tools541.py"}
             name="No-End-AI-5/"+rel
             # Replace the central directory entry, preserving the original
             # compressed bytes for unchanged files. Old local records are ignored.
