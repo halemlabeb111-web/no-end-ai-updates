@@ -12,12 +12,20 @@ def checked_assets(folder, m, raw):
         p = folder / a['name']
         assert p.stat().st_size == a['size'], 'Size mismatch'
         assert hashlib.sha256(p.read_bytes()).hexdigest() == a['sha256'], 'Checksum mismatch: ' + p.name
+        if platform == 'android' and tuple(map(int,m['version'].split('.'))) >= (5,6,0):
+            import zipfile
+            from manifest_permission import permissions, PERMISSION
+            with zipfile.ZipFile(p) as z:
+                declared=permissions(z.read('AndroidManifest.xml'))
+            assert PERMISSION in declared, 'Android startup regression: missing ACCESS_NETWORK_STATE'
+            assert 'android.permission.INTERNET' in declared, 'Android startup regression: missing INTERNET'
+            print('ANDROID PERMISSIONS VERIFIED: INTERNET and ACCESS_NETWORK_STATE')
 
 def assemble(folder):
     raw = manifest.read_bytes()
     m = verify_manifest(raw)
     folder.mkdir(parents=True, exist_ok=True)
-    if m["version"] in ("5.4.1","5.4.2","5.4.3","5.4.4","5.4.5","5.4.6","5.4.7","5.4.9","5.5.0","5.5.1","5.5.2","5.5.3","5.5.4","5.5.5","5.5.6","5.5.7","5.5.8","5.5.9"):
+    if m["version"] in ("5.4.1","5.4.2","5.4.3","5.4.4","5.4.5","5.4.6","5.4.7","5.4.9","5.5.0","5.5.1","5.5.2","5.5.3","5.5.4","5.5.5","5.5.6","5.5.7","5.5.8","5.5.9","5.6.0"):
         from rebuild_541 import rebuild
         with tempfile.TemporaryDirectory() as td:
             prior = pathlib.Path(td)
@@ -26,17 +34,17 @@ def assemble(folder):
             old_manifest=verify_manifest(old_raw)
             assert old_manifest["version"] == "5.4.0"
             checked_assets(prior,old_manifest,old_raw)
-            if m["version"] not in ("5.4.3","5.4.4","5.4.5","5.4.6","5.4.7","5.4.9","5.5.0","5.5.1","5.5.2","5.5.3","5.5.4","5.5.5","5.5.6","5.5.7","5.5.8","5.5.9"):
+            if m["version"] not in ("5.4.3","5.4.4","5.4.5","5.4.6","5.4.7","5.4.9","5.5.0","5.5.1","5.5.2","5.5.3","5.5.4","5.5.5","5.5.6","5.5.7","5.5.8","5.5.9","5.6.0"):
                 assert m["android"]["versionCode"] == old_manifest["android"]["versionCode"]
                 assert m["android"]["sha256"] == old_manifest["android"]["sha256"]
             patch_id=m["version"].replace(".","")
             patch_path=root/"publish"/("v"+m["version"])/("patch-"+patch_id+".json")
-            patch=json.loads(gzip.decompress(patch_path.with_suffix(".json.gz").read_bytes()) if m["version"] in ("5.4.9","5.5.0","5.5.1","5.5.2","5.5.3","5.5.4","5.5.5","5.5.6","5.5.7","5.5.8","5.5.9") else patch_path.read_bytes())
+            patch=json.loads(gzip.decompress(patch_path.with_suffix(".json.gz").read_bytes()) if m["version"] in ("5.4.9","5.5.0","5.5.1","5.5.2","5.5.3","5.5.4","5.5.5","5.5.6","5.5.7","5.5.8","5.5.9","5.6.0") else patch_path.read_bytes())
             rebuild(prior/old_manifest["windows"]["name"],folder/m["windows"]["name"],patch)
-            if m["version"] in ("5.4.3","5.4.4","5.4.5","5.4.6","5.4.7","5.4.9","5.5.0","5.5.1","5.5.2","5.5.3","5.5.4","5.5.5","5.5.6","5.5.7","5.5.8","5.5.9"):
+            if m["version"] in ("5.4.3","5.4.4","5.4.5","5.4.6","5.4.7","5.4.9","5.5.0","5.5.1","5.5.2","5.5.3","5.5.4","5.5.5","5.5.6","5.5.7","5.5.8","5.5.9","5.6.0"):
                 from apply_delta import apply
                 old=(prior/old_manifest["android"]["name"]).read_bytes()
-                delta=(root/"publish"/("v"+m["version"] if m["version"] in ("5.4.5","5.4.6","5.4.7","5.4.9","5.5.0","5.5.1","5.5.2","5.5.3","5.5.4","5.5.5","5.5.6","5.5.7","5.5.8","5.5.9") else "v5.4.3")/"android.bsdiff").read_bytes()
+                delta=(root/"publish"/("v"+m["version"] if m["version"] in ("5.4.5","5.4.6","5.4.7","5.4.9","5.5.0","5.5.1","5.5.2","5.5.3","5.5.4","5.5.5","5.5.6","5.5.7","5.5.8","5.5.9","5.6.0") else "v5.4.3")/"android.bsdiff").read_bytes()
                 (folder/m["android"]["name"]).write_bytes(apply(old,delta))
             else:
                 shutil.copyfile(prior/old_manifest["android"]["name"],folder/m["android"]["name"])
