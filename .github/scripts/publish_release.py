@@ -25,6 +25,29 @@ def assemble(folder):
     raw = manifest.read_bytes()
     m = verify_manifest(raw)
     folder.mkdir(parents=True, exist_ok=True)
+    if m["version"] == "5.6.4":
+        import base64, zipfile
+        from apply_delta import apply
+        with tempfile.TemporaryDirectory() as td:
+            prior = pathlib.Path(td)
+            gh("release", "download", "v5.6.0", "--repo", repo, "--dir", str(prior))
+            old_raw=(prior/"noend-update.json").read_bytes()
+            old=verify_manifest(old_raw)
+            assert old["version"]=="5.6.0"
+            checked_assets(prior,old,old_raw)
+            patches=root/"publish"/"v5.6.4"
+            entries=json.loads(gzip.decompress(base64.b64decode((patches/"windows.json.gz.b64").read_text(),validate=True)))
+            with zipfile.ZipFile(prior/old["windows"]["name"]) as src, zipfile.ZipFile(folder/m["windows"]["name"],"w",zipfile.ZIP_DEFLATED,compresslevel=6) as dst:
+                for x in entries:
+                    i=zipfile.ZipInfo(x["name"],tuple(x["date"]))
+                    i.external_attr=x["mode"]; i.create_system=x["system"]; i.compress_type=zipfile.ZIP_DEFLATED
+                    data=src.read(x["name"]) if x.get("base") else base64.b64decode(x["data"],validate=True)
+                    dst.writestr(i,data,compresslevel=6)
+            delta=base64.b64decode((patches/"android.bsdiff.b64").read_text(),validate=True)
+            (folder/m["android"]["name"]).write_bytes(apply((prior/old["android"]["name"]).read_bytes(),delta))
+        (folder/"noend-update.json").write_bytes(raw)
+        checked_assets(folder,m,raw)
+        return m,raw
     if m["version"] in ("5.4.1","5.4.2","5.4.3","5.4.4","5.4.5","5.4.6","5.4.7","5.4.9","5.5.0","5.5.1","5.5.2","5.5.3","5.5.4","5.5.5","5.5.6","5.5.7","5.5.8","5.5.9","5.6.0"):
         from rebuild_541 import rebuild
         with tempfile.TemporaryDirectory() as td:
